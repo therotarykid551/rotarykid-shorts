@@ -1,0 +1,41 @@
+name: Post next Short to YouTube
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # 9:00 AM IST
+    - cron: "30 8 * * *"   # 2:00 PM IST
+    - cron: "30 13 * * *"  # 7:00 PM IST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test only (Zapier checks the request but does not upload)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: post-shorts
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Send the oldest queued video to Zapier
+        env:
+          ZAPIER_HOOK_URL: ${{ secrets.ZAPIER_HOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python3 scripts/post_next.py
+      - name: Record it as posted
+        run: |
+          if ! git diff --cached --quiet; then
+            git config user.name "therotarykid551"
+            git config user.email "bakirdrive550@gmail.com"
+            git commit -m "Posted: $(git diff --cached --name-only | grep '^posted/.*\.mp4$' | head -1)"
+            git push
+          fi
